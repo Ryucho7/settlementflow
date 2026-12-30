@@ -44,6 +44,11 @@ public class StreetBook {
         try{
             rows=orders.get().uri("/internal/street/v1/feed").retrieve().body(Sale[].class);
         }catch(RestClientException unavailable){throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);}
+        return reconcile(db,tx,rows,()->db.execute("select pg_advisory_xact_lock(17001102)"));
+    }
+
+    /** 내부 HTTP와 공개 체험의 전달 목록에 같은 검증, 중복 대조, 한국 영업일 집계를 적용한다. */
+    public static List<Line> reconcile(JdbcTemplate db,TransactionTemplate tx,Sale[] rows,Runnable lock){
         if(rows==null||rows.length>2000)throw new ResponseStatusException(HttpStatus.BAD_GATEWAY);
         Set<String> ids=new HashSet<>();
         for(var row:rows){
@@ -54,7 +59,7 @@ public class StreetBook {
         }
         return tx.execute(t->{
             // 과거 응답이 늦게 도착해도 저장된 판매를 지우지 않는다. 동일 번호의 다른 금액은 누락 없이 중단한다.
-            db.execute("select pg_advisory_xact_lock(17001102)");
+            lock.run();
             var old=new HashMap<String,Sale>();
             db.query("select shop,id,number,channel,gross,delivered_ms from street.sale",rs->{
                 Sale row=new Sale(rs.getInt(1),rs.getString(2),rs.getInt(3),rs.getString(4),rs.getInt(5),rs.getLong(6));
