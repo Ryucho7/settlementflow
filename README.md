@@ -12,6 +12,15 @@
 
 ![전체 매장 정산 대사 화면](docs/정산_대사_화면.png)
 
+## 장부에서 정상인 주문을 외부에도 보내도 될까?
+
+[원전표 대사 실험](src/test/java/io/github/ryucho7/settlement/ReceiptRecoveryTest.java)은 기존 정산 SQL로 정상 판정한 가상 주문 100건에 같은 매장·같은 번호의 원전표를 한 장 더 넣습니다. 원전표가 하나인 99건에서 기존 수락·결과 불명·누락·금액 차이를 제외하면 94건이 남습니다. 모의 수락 후 재조회하면 전송 후보는 0건입니다. 실제 외부 호출은 없습니다.
+
+```powershell
+# Docker와 JDK 21로 전표 대사만 실행한다.
+.\gradlew.bat test --tests "*ReceiptRecoveryTest" -x installUi -x buildUi
+```
+
 ## 100만 건을 대조한 결과
 
 2026년 1월 한국 영업일 기준입니다. 아래 수치는 로컬 Docker에서 기본 합성 데이터를 실행해 PostgreSQL 원본, 집계표, API 결과와 대조했습니다. 실거래와 송금은 없습니다.
