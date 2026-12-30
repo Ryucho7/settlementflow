@@ -28,6 +28,7 @@ public class StreetBook {
     private final RestClient orders;
     public record Sale(int shop,String id,int number,String channel,int amount,long delivered){}
     public record Line(int shop,String day,long count,long gross,long fee,long net){}
+    public record Detail(int shop,int number,String day,long delivered,int gross,int fee,int net){}
 
     public StreetBook(JdbcTemplate db,TransactionTemplate tx,@Value("${street.orders}") String url,
                       @Value("${street.feed-key}") String key){
@@ -83,6 +84,21 @@ public class StreetBook {
     /** 마감 화면은 30초 주기 동기화를 기다리지 않고 원장과 다시 대조한다. */
     @GetMapping("/internal/street/v1/statement")
     public List<Line> statement(){return reconcile();}
+
+    /** 마감 합계에서 개별 주문을 추측하지 않고 실제 반영한 전달 건을 조회한다. */
+    public static Optional<Detail> detail(JdbcTemplate db,int shop,String id){
+        return db.query("select shop,number,day,delivered_ms,gross,fee,gross-fee from street.sale where shop=? and id=?",
+            (rs,n)->new Detail(rs.getInt(1),rs.getInt(2),rs.getString(3),rs.getLong(4),
+                rs.getInt(5),rs.getInt(6),rs.getInt(7)),shop,id).stream().findFirst();
+    }
+
+    /** 내부 매장 서비스만 호출할 수 있는 주문 한 건의 정산 대조다. */
+    @GetMapping("/internal/street/v1/sale")
+    public Map<String,Optional<Detail>> sale(@RequestParam int shop,@RequestParam String id){
+        if((shop!=0&&shop!=1)||!id.matches("[0-9a-f]{32}"))throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        reconcile();
+        return Map.of("sale",detail(db,shop,id));
+    }
 
     /** 읽기 동기화만 반복한다. 주문 등록과 결제 호출은 수행하지 않는다. */
     @Scheduled(initialDelay=30000,fixedDelay=30000)
