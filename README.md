@@ -77,3 +77,9 @@ node scripts/verify.mjs
 ## 실습 범위
 
 이 버전은 고정된 한 달의 대사와 정산 대상액 산출까지 다룹니다. 실제 PG 연동, 수수료·세금 계산, 지급, 지연 도착 거래의 재마감은 포함하지 않습니다. FAILED로 기록된 배치는 원인 해결 후 같은 식별 파라미터로 재시작합니다. 강제 종료로 STARTED가 남은 경우는 상태를 확인해야 합니다.
+
+## AWS 자동 배포
+
+`main`에 앱이나 UI, 빌드 설정을 변경해 푸시하면 [GitHub Actions](.github/workflows/verify.yml)가 테스트를 통과한 JAR을 시드니 EC2에 배포합니다. 새 컨테이너 안의 JAR과 주문·정산 조회가 모두 확인돼야 성공합니다. 정산 DB는 유지하며 마이그레이션 SQL이 달라지면 교체 전에 중단합니다. 정적 체험판의 가상 데이터는 이 과정에서 바뀌지 않습니다.
+
+[첫 배포 기록](https://github.com/Ryucho7/settlementflow/actions/runs/52662733401) · [공통 AWS 배포 코드](https://github.com/Ryucho7/orderflow/tree/feature/14-gradle/infra/aws)
