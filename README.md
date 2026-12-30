@@ -6,7 +6,7 @@
 
 **[정산 보류 5만 건 조회하기](https://ryucho7.github.io/orderflow/#sales)** · [주문 재전송 체험](https://ryucho7.github.io/orderflow/#order) · [OrderFlow 소스](https://github.com/Ryucho7/orderflow)
 
-매장과 영업일을 선택한 뒤 보류 사유별로 주문 금액과 결제 기록을 비교해 보세요. 가상 주문 100만 건을 배치로 처리한 집계와 보류 내역을 브라우저에서 조회합니다. 실시간 DB에 연결하지 않습니다.
+매장과 영업일을 선택한 뒤 보류 사유별로 주문 금액과 결제 기록을 비교해 보세요. 가상 주문 100만 건을 배치로 처리한 집계와 보류 내역을 브라우저에서 조회합니다. 공개 체험 API로 합성 데이터 집계와 보류 내역을 읽고 서버 검증이 어려울 때는 저장된 예시로 표시합니다.
 
 [소스를 따라 읽는 HTML 실습](docs/주문과_결제로_배우는_정산_대사.html) · [판정 SQL](src/main/resources/sql/match.sql) · [배치 코드](src/main/java/io/github/ryucho7/settlement/ClosingJob.java) · [실패 재현 테스트](src/test/java/io/github/ryucho7/settlement/ClosingTest.java)
 
@@ -80,6 +80,6 @@ node scripts/verify.mjs
 
 ## AWS 자동 배포
 
-`main`에 앱이나 UI, 빌드 설정을 변경해 푸시하면 [GitHub Actions](.github/workflows/verify.yml)가 테스트를 통과한 JAR을 시드니 EC2에 배포합니다. 새 컨테이너 안의 JAR과 주문·정산 조회가 모두 확인돼야 성공합니다. 정산 DB는 유지하며 마이그레이션 SQL이 달라지면 교체 전에 중단합니다. 정적 체험판의 가상 데이터는 이 과정에서 바뀌지 않습니다.
+`main`에 앱이나 UI, 빌드 설정을 변경해 푸시하면 [GitHub Actions](.github/workflows/verify.yml)가 테스트를 통과한 JAR을 시드니 EC2에 배포합니다. 새 컨테이너 안의 JAR과 주문·정산 조회가 모두 확인돼야 성공합니다. 정산 DB는 유지하며 마이그레이션 SQL이 달라지면 교체 전에 중단합니다. 공개 체험 API의 합계도 마지막에 검증합니다.
 
 [첫 배포 기록](https://github.com/Ryucho7/settlementflow/actions/runs/52662733401) · [공통 AWS 배포 코드](https://github.com/Ryucho7/orderflow/tree/feature/14-gradle/infra/aws)
