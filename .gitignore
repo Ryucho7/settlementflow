@@ -1,0 +1,14 @@
+# 개발자별 로컬 DB 비밀번호와 대용량 결과를 제외한다.
+.env
+.env.*
+.gradle/
+build/
+node_modules/
+dist/
+.idea/
+*.iml
+*.log
+*.csv
+*.xlsx
+*.zip
+.taste-skill/

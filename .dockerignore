@@ -1,0 +1,17 @@
+# 빌드에 사용되는 소스만 전달한다. 환경 파일과 DB는 빌드 컨텍스트에서 제외한다.
+**
+!gradlew
+!gradle/
+!gradle/wrapper/
+!gradle/wrapper/**
+!settings.gradle
+!build.gradle
+!src/
+!src/main/
+!src/main/**
+!ui/
+!ui/package*.json
+!ui/tsconfig.json
+!ui/*.tsx
+!ui/*.css
+!ui/index.html

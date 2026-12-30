@@ -1,0 +1,35 @@
+# 로컬 전용이다. DB는 내부 네트워크에만 두고 웹 포트는 loopback으로 제한한다.
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: settlement
+      POSTGRES_DB: settlement
+      POSTGRES_PASSWORD: ${SF_PASSWORD:?Run scripts/demo.mjs first}
+    volumes:
+      - snapshot:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U settlement -d settlement"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+  app:
+    build: .
+    ports:
+      - "127.0.0.1:${SF_PORT:-18160}:18160"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SF_BIND: 0.0.0.0
+      SF_PASSWORD: ${SF_PASSWORD}
+      SF_JDBC: jdbc:postgresql://db:5432/settlement
+      SF_ROWS: ${SF_ROWS:-1000000}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:18160/api/summary"]
+      interval: 5s
+      timeout: 5s
+      start_period: 20s
+      retries: 90
+volumes:
+  snapshot:

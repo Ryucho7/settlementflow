@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>주문과 결제로 배우는 정산 대사 · SettlementFlow</title>
+<style>
+/* 로컬에서 열어도 예제, 설명, 소스 링크가 남는 인쇄용 학습 노트 */
+*{box-sizing:border-box}body{margin:0;background:#f5f8f9;color:#19303c;font:16px/1.8 "Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+main{width:min(820px,92vw);margin:auto;padding:48px 0}h1,h2{letter-spacing:-.045em;line-height:1.4}
+h1{font-size:clamp(27px,5vw,40px);margin:16px 0}small,strong,a,summary{color:#00685e}a{text-underline-offset:4px}small{font-weight:700;letter-spacing:.08em}nav{display:flex;flex-wrap:wrap;gap:0 24px}
+nav a,summary{display:flex;align-items:center;min-height:48px}section{margin-top:36px;border-top:1px solid #cbd9df;padding-top:24px}
+h2{font-size:24px;margin:0 0 16px}article,details{background:#fff;padding:20px;border:1px solid #dbe4e8;border-radius:12px}select{width:100%;font:inherit;color:inherit;background:white;border-radius:8px;padding:10px;border:1px solid #8799a3}pre{white-space:pre-wrap;background:#132e37;color:#e1f6ef;padding:20px;border-radius:10px;word-break:break-word;font-size:14px}
+code{font-size:.95em}output{display:block;color:#00685e;font-weight:700;font-size:20px}
+details{margin:12px 0;padding:8px 16px}summary{cursor:pointer;font-weight:bold}summary::before{content:"+";margin-right:12px}details[open] summary::before{content:"−"}
+:focus-visible{outline:3px solid #1579b5}footer{padding:32px 0}li+li{margin-top:12px}
+@media print{body{background:white}main{padding:0}pre{color:inherit;border:1px solid}article,details,pre{break-inside:avoid}nav{display:none}}
+</style></head><body><main>
+<small>SETTLEMENTFLOW &nbsp; / &nbsp; 개인 프로젝트 06</small>
+<h1>주문은 한 건인데 승인이 두 번이라면?</h1>
+<p>OrderFlow에서 한 주문을 POS가 두 번 접수하지 않도록 막았다면, 이번에는 하루가 끝난 뒤 주문 장부와 결제 장부를 맞춰 봅니다. 두 기록이 맞는지 확인하는 작업을 <strong>대사</strong>라고 합니다. 여기서는 2026년 1월의 가상 매장 세 곳을 사용합니다.</p>
+<nav><a href="#example">한 건 따라가기</a><a href="#sql">SQL 읽기</a><a href="#restart">실패와 재시작</a><a href="#review">복습 문제</a></nav>
+<section id="example"><h2>01 &nbsp; 한 건의 정산액을 먼저 예상해 보세요</h2>
+<p>가상 주문 5번은 10,000원에 결제하고 3,000원을 돌려줬습니다. 주문 장부와 결제 장부에 같은 환불액이 찍혔는지 확인한 뒤 남은 7,000원을 합산합니다.</p>
+<article><label for="case">주문 사례 선택</label><select id="case"></select>
+<p id="records"></p><output id="result" aria-live="polite"></output><p id="why"></p></article>
+<p><a href="../src/main/resources/sql/seed.sql">seed.sql</a>은 주문을 만들고 <a href="../src/main/resources/sql/payments.sql">payments.sql</a>은 승인과 환불을 별개의 행으로 만듭니다. 주문 ID를 100으로 나눈 나머지가 5인 주문마다 위 사례가 반복됩니다.</p></section>
+<section id="sql"><h2>02 &nbsp; 두 장부를 곧바로 조인하면 생기는 일</h2>
+<p>주문 5번에는 승인과 환불이 각각 한 줄씩 있습니다. 그대로 조인하면 주문 쪽 10,000원이 두 번 나타납니다. <a href="../src/main/resources/sql/match.sql">match.sql</a>에서 먼저 <code>p</code>를 찾으세요. 매장과 주문 번호로 묶어 승인 횟수, 승인 총액, 환불 총액을 각각 계산합니다.</p>
+<pre><code>from o full join p using(store_id,order_id)</code></pre>
+<p><code>o</code>는 주문, <code>p</code>는 결제 요약입니다. 주문만 있는 1번과 결제만 있는 1,000,001번을 모두 찾으려면 양쪽에 짝이 없는 행도 남겨야 합니다. 영업일은 주문 시각을 우선하고, 주문이 없으면 결제 시각을 한국시간으로 바꿔 구합니다.</p>
+<pre><code>when p.approvals&gt;1 then 'DUPLICATE'
+when p.returned&gt;p.gross then 'BAD_REFUND'
+when o.amount&lt;&gt;p.gross or o.refund&lt;&gt;p.returned then 'MISMATCH'</code></pre>
+<p>SQL의 <code>CASE</code>는 먼저 맞는 사유에서 멈춥니다. 2번은 중복 승인으로 금액도 어긋나지만, 먼저 중복으로 분류해 보류 사유를 한 번만 셉니다. 금액이 같아도 승인과 환불이 각각 다르면 보류합니다.</p>
+<p><a href="../src/main/resources/db/migration/V1__settlement.sql">테이블 정의</a>에서 <code>reconciled</code>를 열어 보세요. <code>expected</code>는 주문 순액, <code>actual</code>은 결제 순액, <code>net</code>은 합계에 반영할 금액입니다. 결과를 보류해도 비교에 필요한 원래 두 값은 남겨 둡니다.</p></section>
+<section id="restart"><h2>03 &nbsp; 25,001번에서 멈췄다면</h2>
+<p>먼저 <a href="../src/main/java/io/github/ryucho7/settlement/ClosingJob.java">ClosingJob.java</a>의 <code>closeMonth()</code>를 열고 세 단계의 경계를 확인하세요.</p>
+<ol><li><b>source</b>가 원본과 건수를 한 트랜잭션에 저장합니다. 이미 저장한 데이터에 다른 원본이 섞이면 실행을 거절합니다.</li>
+<li><b>reconcile</b>이 25,000개씩 판정합니다. 마지막으로 처리한 ID와 해당 구간의 결과는 함께 커밋됩니다.</li>
+<li><b>publish</b>가 전체 건수를 확인해 일별 합계를 저장하고 조회를 엽니다. 그 전까지 조회 요청에 503을 반환합니다.</li></ol>
+<pre><code>int lo = checkpoint.getInt("lastId",0);
+int hi = Math.min(end,lo+window);
+// 이 구간의 SQL이 성공하면 이어서 처리할 위치를 남깁니다.
+checkpoint.putInt("lastId",hi);</code></pre>
+<p>두 번째 구간에서 SQL이 실패해 배치에 FAILED가 기록되면 마지막 커밋은 25,000번입니다. 원인을 해결하고 같은 파라미터로 시작하면 <code>order_id &gt; 25000</code>부터 처리합니다. 프로세스가 강제 종료돼 STARTED가 남은 경우는 별도 상태 확인이 필요합니다.</p>
+<p><a href="../src/test/java/io/github/ryucho7/settlement/ClosingTest.java">ClosingTest.java</a>에서는 이를 100건으로 축소합니다. 임시 제약으로 50번까지만 허용한 뒤 실패를 확인합니다. 제약을 해제하면 51~100번, 101번 두 구간만 커밋되고 합계는 947,000원입니다. 완료한 배치의 중복 실행도 검사합니다.</p></section>
+<section><h2>04 &nbsp; 집계에서 주문 한 건까지 내려가기</h2>
+<p>94만 건 × 10,000원과 1만 건 × 7,000원을 더하면 <strong>9,470,000,000원</strong>입니다. 전액 취소 1만 건은 0원, 보류 5만 건은 검토 대상으로 남습니다. 결제만 있는 1만 건 때문에 대사 대상은 101만 건입니다.</p>
+<p><a href="http://127.0.0.1:18160/">로컬 대시보드</a>에서 매장 2 → 1월 2일 → 결제 누락을 선택하세요. 첫 행은 주문 1번입니다. <a href="../ui/main.tsx">main.tsx</a>의 <code>Dashboard</code>가 월 집계를 좁히고 <code>Issues</code>는 해당 조건으로 목록을 요청합니다. <a href="../src/main/java/io/github/ryucho7/settlement/ReportApi.java">ReportApi.java</a>의 <code>filter()</code>를 따라가면 화면과 엑셀이 같은 범위를 쓰는 이유를 확인할 수 있습니다.</p></section>
+<section id="review"><h2>05 &nbsp; 답을 가리고 말해 보기</h2>
+<details><summary>순액 7,000원이 양쪽에서 같으면 정산해도 될까요?</summary><p>주문 10,000원·환불 3,000원과 승인 12,000원·환불 5,000원의 순액은 같습니다. 승인액과 환불액이 다르기 때문에 이 프로젝트에서는 MISMATCH로 보류합니다.</p></details>
+<details><summary>보류 건과 전액 취소 건은 모두 0원인데 왜 구분하나요?</summary><p>전액 취소는 두 장부가 일치한 확정 결과입니다. 보류 건은 어느 장부에 문제가 있는지 확인이 필요합니다. 결제 내역이 없으면 결제 열을 빈칸으로 둬서 0원과 구분합니다.</p></details>
+<details><summary>같은 월을 두 번 실행해도 금액이 두 배가 되지 않는 이유는?</summary><p>완료한 원본은 기동 때 건너뜁니다. 배치 저장소도 같은 식별 파라미터로 완료한 작업의 재실행을 거절합니다. 결과 테이블은 매장과 주문 ID가 기본키입니다. 원본을 수정해 다시 마감하는 기능은 이 실습의 범위에 없습니다.</p></details>
+</section><footer><a href="../README.md">실행 방법과 검증 결과</a> · <a href="https://github.com/Ryucho7/settlementflow">GitHub 소스</a></footer>
+</main><script>
+// 백엔드가 멈춰 있어도 기본 100만 건 시드의 대표 판정 사례를 따라갈 수 있게 한다.
+const samples=[
+['5 · 부분 환불','주문 10,000원 − 환불 3,000원 / 승인 10,000원 − 환불 3,000원','PARTIAL · 7,000원','환불 금액까지 일치하므로 차액을 반영합니다.'],
+['2 · 중복 승인','주문 10,000원 / 승인 10,000원이 두 건','DUPLICATE · 보류','한 주문에 승인 두 건이 있습니다. 자동으로 하나를 선택하지 않습니다.'],
+['1 · 결제 누락','주문 10,000원 / 결제 내역 없음','NO_PAYMENT · 보류','장부에 결제가 없다는 사실만으로 실제 결제 실패를 단정할 수 없습니다.'],
+['1,000,001 · 주문 누락','주문 내역 없음 / 승인 10,000원','NO_ORDER · 보류','결제 쪽에만 있는 키도 찾아야 합니다.'],
+['3 · 금액 불일치','주문 10,000원 / 승인 10,500원','MISMATCH · 보류','승인액이 주문액보다 500원 많습니다.'],
+['6 · 초과 환불','주문 10,000원 / 승인 10,000원 − 환불 10,100원','BAD_REFUND · 보류','환불이 승인액보다 큰 건은 음수 정산을 막고 검토합니다.'],
+['100 · 전액 취소','주문과 승인 모두 10,000원 / 양쪽 모두 10,000원 환불','CANCELLED · 0원','납부액이 남지 않으며 두 장부가 일치합니다.'],
+['4 · 정상 승인','주문 10,000원 / 승인 10,000원','MATCH · 10,000원','한 번 승인됐고 주문액과 일치합니다.']
+];
+const picker=document.getElementById('case');
+samples.forEach(([label],i)=>picker.add(new Option(label,String(i))));
+function show(){['records','result','why'].forEach((id,i)=>document.getElementById(id).textContent=samples[picker.selectedIndex][i+1])}
+picker.addEventListener('change',show);show();
+</script></body></html>

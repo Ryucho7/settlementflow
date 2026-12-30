@@ -1,0 +1,29 @@
+# 기본 프로필은 로컬 전용이다. Compose도 호스트의 loopback에만 포트를 공개한다.
+server:
+  address: ${SF_BIND:127.0.0.1}
+  port: 18160
+  error:
+    include-message: never
+spring:
+  application:
+    name: settlementflow
+  datasource:
+    url: ${SF_JDBC:jdbc:postgresql://127.0.0.1:15460/settlement}
+    username: settlement
+    password: ${SF_PASSWORD}
+  batch:
+    job:
+      enabled: false
+    jdbc:
+      initialize-schema: always
+  jackson:
+    time-zone: Asia/Seoul
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+# 정산 원본은 한 DB에 한 번만 생성한다. 건수를 바꾸려면 별도 볼륨을 사용한다.
+demo:
+  rows: ${SF_ROWS:1000000}
+  auto: ${SF_AUTO:true}

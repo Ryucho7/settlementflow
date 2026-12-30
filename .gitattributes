@@ -1,0 +1,6 @@
+# Windows와 Linux 사이의 줄바꿈 차이로 생기는 변경을 줄인다.
+* text=auto eol=lf
+*.cmd text eol=crlf
+gradlew text eol=lf
+gradlew.bat text eol=crlf
+*.jar binary

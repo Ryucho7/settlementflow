@@ -1,0 +1,51 @@
+// 정산 배치와 읽기 전용 웹 화면을 JAR 하나로 묶는다.
+plugins {
+    id 'java'
+    id 'org.springframework.boot' version '3.5.16'
+}
+group = 'io.github.ryucho7'
+version = '0.1.0'
+repositories { mavenCentral() }
+java { toolchain { languageVersion = JavaLanguageVersion.of(21) } }
+
+dependencies {
+    implementation platform(org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES)
+    implementation 'org.springframework.boot:spring-boot-starter-batch'
+    implementation 'org.springframework.boot:spring-boot-starter-web'
+    implementation 'org.springframework.boot:spring-boot-starter-actuator'
+    implementation 'io.micrometer:micrometer-registry-prometheus'
+    implementation 'org.flywaydb:flyway-database-postgresql'
+    // 대사 예외 목록만 스트리밍 방식으로 엑셀에 작성한다.
+    implementation 'org.apache.poi:poi-ooxml:5.4.1'
+    runtimeOnly 'org.postgresql:postgresql'
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation 'org.testcontainers:postgresql'
+    testImplementation 'org.testcontainers:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.compilerArgs.add('-parameters')
+}
+tasks.named('test') { useJUnitPlatform() }
+tasks.named('jar') { enabled = false }
+
+// npm 잠금 파일과 로컬 도구만 사용해 운영 화면을 만든다.
+def npmCmd = System.getProperty('os.name').startsWith('Windows') ? 'npm.cmd' : 'npm'
+tasks.register('installUi', Exec) {
+    workingDir 'ui'
+    inputs.files('ui/package.json', 'ui/package-lock.json')
+    outputs.dir 'ui/node_modules'
+    commandLine npmCmd, 'ci', '--ignore-scripts', '--no-audit', '--no-fund'
+}
+tasks.register('buildUi', Exec) {
+    dependsOn 'installUi'
+    workingDir 'ui'
+    inputs.files(fileTree('ui') { exclude 'node_modules/**', 'dist/**' })
+    outputs.dir 'ui/dist'
+    commandLine npmCmd, 'run', 'build'
+}
+tasks.named('processResources') {
+    dependsOn 'buildUi'
+    from('ui/dist') { into 'static' }
+}
