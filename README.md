@@ -74,9 +74,19 @@ node scripts/verify.mjs
 - JDK 21, Node 24, Docker 실행 환경에서 Windows는 `./gradlew.bat clean build`, macOS와 Linux는 `./gradlew clean build`로 타입 검사, UI 빌드, Testcontainers 통합 테스트를 실행합니다. GitHub Actions도 같은 빌드를 사용합니다.
 - [기본 규모 검증](scripts/verify.mjs)은 8가지 판정 건수, 금액, 93개 매장·영업일 조합, 보류 목록의 마지막 페이지를 확인합니다. [상태](http://127.0.0.1:18160/actuator/health)와 [Prometheus 지표](http://127.0.0.1:18160/actuator/prometheus)도 조회할 수 있습니다.
 
+## 방문자별 커피 정산
+
+[주문 체험](https://ryucho7.github.io/orderflow/#order)에서 두 잔을 주문한 뒤 같은 페이지에서 **내 정산**을 누르세요. 수수료 3%를 뺀 6,790원을 마감하고 한 잔을 환불하면 재정산에서 차액 −3,395원을 확인할 수 있습니다. 실제 결제나 지급은 일어나지 않습니다.
+
+- [주문 읽기](src/main/java/io/github/ryucho7/settlement/CafeSource.java)에서 OrderFlow 전용 경로를 호출합니다. 방문 키 원문과 DB 계정은 교환하지 않습니다.
+- [자동 집계](src/main/java/io/github/ryucho7/settlement/CafeApi.java)는 한국시간 매분 유효한 영수증을 읽고, 나의 정산 조회는 현재 방문만 즉시 반영합니다.
+- [마감 기록](src/main/java/io/github/ryucho7/settlement/CafeBook.java)은 주문별 버전으로 관리합니다. 전날의 유효 주문은 자동 마감하고, 환불 후 재정산할 때 직전 마감과의 차이를 기록합니다.
+- [체험 테이블](src/main/resources/sql/cafe.sql)은 1월 자료와 분리했습니다. 일·월 통계는 30분간 유효한 주문만 포함합니다. 새로고침은 새 방문으로 처리합니다.
+- 내부 인증 설정이 있는 환경에서만 켜집니다. [연동 준비 절차](https://github.com/Ryucho7/orderflow/tree/feature/14-gradle#시드니-실습-환경에-적용한-순서)를 참고하세요. 기본 로컬 환경에서는 기존 1월 배치만 실행합니다.
+
 ## 실습 범위
 
-이 버전은 고정된 한 달의 대사와 정산 대상액 산출까지 다룹니다. 실제 PG 연동, 수수료·세금 계산, 지급, 지연 도착 거래의 재마감은 포함하지 않습니다. FAILED로 기록된 배치는 원인 해결 후 같은 식별 파라미터로 재시작합니다. 강제 종료로 STARTED가 남은 경우는 상태를 확인해야 합니다.
+기존 1월 배치는 고정된 한 달의 대사와 정산 대상액 산출까지 다룹니다. 실제 PG 연동, 수수료·세금 계산, 지급, 지연 도착 거래의 재마감은 포함하지 않습니다. FAILED로 기록된 배치는 원인 해결 후 같은 식별 파라미터로 재시작합니다. 강제 종료로 STARTED가 남은 경우는 상태를 확인해야 합니다.
 
 ## 마감 목록을 여는 시간
 
