@@ -4,6 +4,10 @@
 
 주문과 승인·환불 기록을 비교해 차이가 나는 건은 검토 목록에 남기고, 일치한 거래의 순액을 집계합니다. 가상 매장 세 곳에서 발생한 한 달치 주문 100만 건을 대상으로 배치 실패 후 재시작과 중복 집계 방지를 실험한 개인 프로젝트입니다.
 
+**[정산 보류 5만 건 조회하기](https://ryucho7.github.io/orderflow/#sales)** · [주문 재전송 체험](https://ryucho7.github.io/orderflow/#order) · [OrderFlow 소스](https://github.com/Ryucho7/orderflow)
+
+매장과 영업일을 선택한 뒤 보류 사유별로 주문 금액과 결제 기록을 비교해 보세요. 가상 주문 100만 건을 배치로 처리한 집계와 보류 내역을 브라우저에서 조회합니다. 실시간 DB에 연결하지 않습니다.
+
 [소스를 따라 읽는 HTML 실습](docs/주문과_결제로_배우는_정산_대사.html) · [판정 SQL](src/main/resources/sql/match.sql) · [배치 코드](src/main/java/io/github/ryucho7/settlement/ClosingJob.java) · [실패 재현 테스트](src/test/java/io/github/ryucho7/settlement/ClosingTest.java)
 
 ![전체 매장 정산 대사 화면](docs/정산_대사_화면.png)
