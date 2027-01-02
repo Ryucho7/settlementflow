@@ -2,10 +2,11 @@
 services:
   db:
     image: postgres:17-alpine
+    secrets: [SF_PASSWORD]
     environment:
       POSTGRES_USER: settlement
       POSTGRES_DB: settlement
-      POSTGRES_PASSWORD: ${SF_PASSWORD:?Run scripts/demo.mjs first}
+      POSTGRES_PASSWORD_FILE: /run/secrets/SF_PASSWORD
     volumes:
       - snapshot:/var/lib/postgresql/data
     healthcheck:
@@ -20,9 +21,10 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    secrets: [{source: SF_PASSWORD, target: SF_PASSWORD}]
     environment:
+      SPRING_CONFIG_IMPORT: "configtree:/run/secrets/"
       SF_BIND: 0.0.0.0
-      SF_PASSWORD: ${SF_PASSWORD}
       SF_JDBC: jdbc:postgresql://db:5432/settlement
       SF_ROWS: ${SF_ROWS:-1000000}
     healthcheck:
@@ -33,3 +35,8 @@ services:
       retries: 90
 volumes:
   snapshot:
+
+# 입력은 기존 셸 또는 --env-file에서 받는다. 필수값이 비면 Compose 검증을 중단한다.
+secrets:
+  SF_PASSWORD:
+    environment: ${SF_PASSWORD:+SF_PASSWORD}
